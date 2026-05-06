@@ -2,8 +2,12 @@ from dataclasses import dataclass
 import os
 import re
 from typing import List, Literal, Union, Optional
+from urllib.parse import urlparse
 
 from helpers.core.utils import print_verbose, InputException, UnexpectedException
+
+CIVITAI_HOSTS = ('civitai.com', 'civitai.red', 'civitai.green')
+DEFAULT_CIVITAI_HOST = 'civitai.com'
 
 # modify id class to use getters and setters so that I can control how the data is being accessed
 # modify id class to not use type.
@@ -16,6 +20,7 @@ class Id:
     original: str
     model_id: Optional[str]
     version_id: Optional[str]
+    host: str
 
     def __init__(self):
         if type(self) == Id:
@@ -27,6 +32,7 @@ class _Id(Id):
     original: str
     model_id: Optional[str] = None
     version_id: Optional[str] = None
+    host: str = DEFAULT_CIVITAI_HOST
 
     def __post_init__(self):
         if not isinstance(self.original, str):
@@ -37,6 +43,9 @@ class _Id(Id):
 
         if self.version_id and not self.version_id.isdigit():
             raise UnexpectedException(f'Model id passed for {self.original} is not a valid model id. The version id passed: {self.version_id}')  # nopep8
+
+        if self.host not in CIVITAI_HOSTS:
+            raise UnexpectedException(f'Unsupported CivitAI host for {self.original}: {self.host}')
 
 
 class SourceManager:
@@ -50,6 +59,16 @@ class SourceManager:
     def __use_parent_dir_if_exist(self, src: str, parent: Union[str, None]) -> str:
         return os.path.normpath(os.path.join(os.path.dirname(parent), src)) if parent else src
 
+    def __get_civitai_host(self, string: str) -> Optional[str]:
+        parsed_url = urlparse(string)
+        host = parsed_url.netloc.lower()
+        if host.startswith('www.'):
+            host = host[4:]
+
+        if host in CIVITAI_HOSTS:
+            return host
+        return None
+
     def parse_src(self, str_li: List[str], parent: Union[str, None] = None) -> List[_Id]:
         res: List[_Id] = []
         for string in str_li:
@@ -61,7 +80,8 @@ class SourceManager:
             elif len(self.__get_comma_list(string)) > 1:
                 arg_str_li = self.__get_comma_list(string)
                 res.extend(self.parse_src(arg_str_li))
-            elif 'civitai.com/api' in string:
+            elif self.__get_civitai_host(string) and '/api/' in urlparse(string).path:
+                host = self.__get_civitai_host(string)
                 version_id_regex = r'(?<=models\/)\d+'
                 version_id = re.search(version_id_regex, string)
                 if version_id == None:
@@ -69,8 +89,9 @@ class SourceManager:
                         (f' in {parent}: ' if parent else ': ') + string
                     raise InputException(err)
                 version_id = version_id.group(0)
-                res.append(_Id(original=string, version_id=version_id))
-            elif 'civitai.com/models' in string:
+                res.append(_Id(original=string, version_id=version_id, host=host))
+            elif self.__get_civitai_host(string) and urlparse(string).path.startswith('/models'):
+                host = self.__get_civitai_host(string)
                 model_id = re.search(r'(?<=models\/)\d+', string)
                 version_id = re.search(r'(?<=modelVersionId=)\d+', string)
 
@@ -83,9 +104,9 @@ class SourceManager:
                 if version_id:
                     version_id = version_id.group(0)
                     res.append(
-                        _Id(original=string, model_id=model_id, version_id=version_id))
+                        _Id(original=string, model_id=model_id, version_id=version_id, host=host))
                 else:
-                    res.append(_Id(original=string, model_id=model_id))
+                    res.append(_Id(original=string, model_id=model_id, host=host))
             elif os.path.exists(self.__use_parent_dir_if_exist(string, parent)):
                 string = self.__use_parent_dir_if_exist(string, parent)
                 file_str = None

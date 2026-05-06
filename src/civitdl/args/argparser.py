@@ -32,7 +32,7 @@ def parse_rootdir(aliases, path):
 
 HELP_MESSAGE_FOR_SRC_MODEL = """
 Provide one or more sources as arguments.
-A source can be one of the following: model ID, CivitAI URL, string list of sources or batchfiles.
+A source can be one of the following: model ID, CivitAI URL (civitai.com, civitai.red or civitai.green), string list of sources or batchfiles.
 - batchfiles must be a textfile of comma separated list of sources.
 - string list of sources in the following example is "sourceA, sourceB, sourceC, ...":
 - Example 1: civitdl source1 "sourceA, sourceB, sourceC, ..." source2 ./path/to/root/model/directory
