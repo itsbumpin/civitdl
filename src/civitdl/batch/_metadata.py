@@ -1,7 +1,8 @@
 from typing import Dict, List, Tuple, Optional
+from urllib.parse import urlparse, urlunparse
 from helpers.core.utils import Styler, InputException, ResourcesException, UnexpectedException, APIException, sprint, print_verbose
 
-from helpers.sourcemanager import Id
+from helpers.sourcemanager import CIVITAI_HOSTS, DEFAULT_CIVITAI_HOST, Id
 from helpers.options import BatchOptions
 
 from requests import Session
@@ -18,8 +19,10 @@ class _MetadataFetcher:
     def __init__(self, original_id: str, session: Session):
         self.__original_id = original_id
         self.__session = session
+        self.__host = DEFAULT_CIVITAI_HOST
 
     def fetch(self, id: Id) -> Tuple[Tuple[dict, dict], Tuple[str, str]]:
+        self.__host = id.host
         if id.version_id is not None:
             try:
                 metadata = self.__get_version_model_metadata(id.version_id)
@@ -72,12 +75,12 @@ class _MetadataFetcher:
 
     def __get_model_metadata(self, model_id: str):
         """Returns json object if request succeeds, else print error and returns None"""
-        metadata_url = f'https://civitai.com/api/v1/models/{model_id}'
+        metadata_url = f'https://{self.__host}/api/v1/models/{model_id}'
         metadata = self.__get_metadata(metadata_url)
         return metadata
 
     def __get_version_metadata(self, version_id: str):
-        metadata_url = f'https://civitai.com/api/v1/model-versions/{version_id}'  # nopep8
+        metadata_url = f'https://{self.__host}/api/v1/model-versions/{version_id}'  # nopep8
         metadata = self.__get_metadata(metadata_url)
         return metadata
 
@@ -140,7 +143,7 @@ class Metadata:
         self.model_id = model_id
         self.version_id = version_id
         if 'downloadUrl' in self.version_dict and isinstance(self.version_dict['downloadUrl'], str) and self.version_dict['downloadUrl'] != '':
-            self.model_download_url = self.version_dict['downloadUrl']
+            self.model_download_url = self.__use_source_host(self.version_dict['downloadUrl'], id.host)
         else:
             raise ResourcesException(
                 'Invalid download url received from CivitAI API!')
@@ -224,10 +227,37 @@ class Metadata:
 
         return self
 
+    def __use_source_host(self, url: str, host: str) -> str:
+        if host == DEFAULT_CIVITAI_HOST:
+            return url
+
+        parsed_url = urlparse(url)
+        download_host = parsed_url.netloc.lower()
+        if download_host.startswith('www.'):
+            download_host = download_host[4:]
+
+        if download_host in CIVITAI_HOSTS:
+            return urlunparse(parsed_url._replace(netloc=host))
+        return url
+
+    def __same_download_url(self, left_url: str, right_url: str) -> bool:
+        left = urlparse(left_url)
+        right = urlparse(right_url)
+
+        left_host = left.netloc.lower()
+        right_host = right.netloc.lower()
+        if left_host.startswith('www.'):
+            left_host = left_host[4:]
+        if right_host.startswith('www.'):
+            right_host = right_host[4:]
+        if left_host in CIVITAI_HOSTS and right_host in CIVITAI_HOSTS:
+            return (left.path, left.query) == (right.path, right.query)
+        return left_url == right_url
+
     def __get_version_hashes(self, files, download_url):
         hashes = {}
         for file in files:
-            if "downloadUrl" in file and file['downloadUrl'] == download_url:
+            if "downloadUrl" in file and self.__same_download_url(file['downloadUrl'], download_url):
                 if isinstance(file['hashes'], dict):
                     hashes = file['hashes']
                 else:

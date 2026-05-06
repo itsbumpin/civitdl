@@ -39,11 +39,13 @@
 ### Sources
 - Sources can be either one of the following
   - Model ID
-  - `civitai.com/models` url
-  - `civitai.com/api/downloads/models` url
+  - `civitai.com/models`, `civitai.red/models`, or `civitai.green/models` url
+  - `civitai.com/api/download/models`, `civitai.red/api/download/models`, or `civitai.green/api/download/models` url
   - `/path/to/batchfile.txt` batch file path
 - Examples
   - `civitdl https://civitai.com/models/7808/easynegative 79326 ~/Downloads/ComfyUI/models/loras`
+  - `civitdl https://civitai.red/models/7808/easynegative ~/Downloads/ComfyUI/models/loras`
+  - `civitdl https://civitai.green/api/download/models/128641 ~/Downloads/ComfyUI/models/loras`
 
 <br/>
 

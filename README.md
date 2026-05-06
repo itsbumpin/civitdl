@@ -83,12 +83,14 @@ To get started quickly, copy the command below.
 ``` bash
 civitdl 123456 ./models
 ```
-- Replace `123456` with your model of choice (it can be a civitai.com url or model id).
+- Replace `123456` with your model of choice (it can be a model id or a civitai.com, civitai.red, or civitai.green url).
 - Replace `./models` with the directory you wish to download the model to.
 
 Example with url:
 ```bash
 civitdl https://civitai.com/models/123456 ./models
+civitdl https://civitai.red/models/123456 ./models
+civitdl https://civitai.green/api/download/models/123456 ./models
 ```
 
 <br/>
